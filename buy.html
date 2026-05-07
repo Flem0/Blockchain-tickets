@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Buy Ticket — TicketToken</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/web3/1.8.0/web3.min.js"></script>
+  <script src="config.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0a0f; color: #e2e8f0; font-family: Arial, sans-serif; max-width: 620px; margin: 40px auto; padding: 0 20px; }
+
+    nav { background: #13131f; border: 1px solid #2a2a45; border-radius: 12px; padding: 14px 24px; display: flex; align-items: center; gap: 20px; margin-bottom: 28px; }
+    .nav-brand { color: #f59e0b; font-weight: bold; font-size: 14px; letter-spacing: 3px; text-transform: uppercase; margin-right: auto; }
+    nav a { color: rgba(255,255,255,0.4); text-decoration: none; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+    nav a:hover { color: rgba(255,255,255,0.8); }
+    nav a.active { color: #6366f1; font-weight: bold; }
+
+    .ticket { background: #13131f; border: 1px solid #2a2a45; border-radius: 16px; padding: 32px; position: relative; }
+    .ticket-stripe { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #6366f1, #f59e0b); border-radius: 16px 16px 0 0; }
+    .ticket-eyebrow { font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: #6366f1; margin-bottom: 8px; }
+    h1 { font-size: 26px; font-weight: bold; color: #fff; margin-bottom: 12px; }
+    .badge { display: inline-block; border: 1.5px solid #f59e0b; color: #f59e0b; font-size: 9px; font-weight: bold; letter-spacing: 4px; padding: 4px 12px; border-radius: 4px; text-transform: uppercase; }
+
+    .event-details { display: flex; gap: 12px; margin-top: 20px; }
+    .event-detail { flex: 1; background: #0a0a0f; border: 1px solid #2a2a45; border-radius: 8px; padding: 12px 14px; }
+    .event-detail-label { font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: #6b7280; margin-bottom: 4px; }
+    .event-detail-value { font-size: 15px; font-weight: bold; color: #f59e0b; }
+
+    .stub { display: flex; align-items: center; margin: 28px -32px; }
+    .stub::before, .stub::after { content: ''; display: block; min-width: 28px; height: 28px; background: #0a0a0f; border-radius: 50%; border: 1px solid #2a2a45; }
+    .stub .line { flex: 1; border-top: 2px dashed #2a2a45; }
+
+    .field { margin-top: 20px; }
+    label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 6px; }
+    input[type="password"] { width: 100%; padding: 12px 14px; background: #0a0a0f; border: 1px solid #2a2a45; border-radius: 8px; color: #e2e8f0; font-size: 13px; font-family: monospace; }
+    input:focus { outline: none; border-color: #6366f1; }
+
+    .btn { display: inline-block; margin-top: 20px; padding: 12px 28px; border: none; border-radius: 8px; cursor: pointer; font-size: 11px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; }
+    .btn-gold { background: #f59e0b; color: #0a0a0f; }
+    .btn-gold:hover { background: #d97706; }
+    .btn-gold:disabled { background: #78350f; color: rgba(0,0,0,0.4); cursor: not-allowed; }
+
+    .result-box { margin-top: 20px; padding: 16px; background: #0a0a0f; border: 1px solid #2a2a45; border-radius: 8px; font-size: 13px; line-height: 1.9; word-break: break-all; display: none; }
+    .result-box.success { border-color: #065f46; }
+    .result-box.error { border-color: #7f1d1d; }
+    .result-box a { color: #6366f1; }
+    .result-box strong { color: #e2e8f0; }
+    .result-box span.mono { font-family: monospace; font-size: 11px; color: #a5b4fc; }
+
+    .barcode { height: 40px; margin-top: 28px; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.25) 0px, rgba(255,255,255,0.25) 2px, transparent 2px, transparent 5px, rgba(255,255,255,0.15) 5px, rgba(255,255,255,0.15) 8px, transparent 8px, transparent 12px, rgba(255,255,255,0.25) 12px, rgba(255,255,255,0.25) 15px, transparent 15px, transparent 20px, rgba(255,255,255,0.18) 20px, rgba(255,255,255,0.18) 24px, transparent 24px, transparent 28px); border-radius: 2px; opacity: 0.3; }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <span class="nav-brand">TicketToken</span>
+    <a href="wallet.html">Create Wallet</a>
+    <a href="balance.html">Check Balance</a>
+    <a href="buy.html" class="active">Buy Ticket</a>
+    <a href="transfer.html">Transfer</a>
+  </nav>
+
+  <div class="ticket">
+    <div class="ticket-stripe"></div>
+
+    <div class="ticket-eyebrow">Blockchain Tickets</div>
+    <h1>Buy Ticket</h1>
+    <span class="badge">Admit One</span>
+
+    <div class="event-details">
+      <div class="event-detail">
+        <div class="event-detail-label">Price</div>
+        <div class="event-detail-value" id="ticket-price">—</div>
+      </div>
+      <div class="event-detail">
+        <div class="event-detail-label">Network</div>
+        <div class="event-detail-value">Sepolia</div>
+      </div>
+      <div class="event-detail">
+        <div class="event-detail-label">Receive</div>
+        <div class="event-detail-value">1 Token</div>
+      </div>
+    </div>
+
+    <div class="stub"><div class="line"></div></div>
+
+    <div class="field">
+      <label>Your Private Key</label>
+      <input type="password" id="privateKey" placeholder="0x...">
+    </div>
+
+    <button id="buy-btn" class="btn btn-gold" onclick="buyTicket()">Purchase Ticket</button>
+
+    <div id="result" class="result-box"></div>
+
+    <div class="barcode"></div>
+  </div>
+
+  <script>
+    const web3 = new Web3("https://sepolia.drpc.org");
+    const contract = new web3.eth.Contract(ABI, CONTRACT_ADDRESS);
+
+    window.addEventListener("load", async () => {
+      try {
+        const price = await contract.methods.ticketPrice().call();
+        document.getElementById("ticket-price").textContent = web3.utils.fromWei(price, "ether") + " SETH";
+      } catch (e) {
+        document.getElementById("ticket-price").textContent = "0.01 SETH";
+      }
+    });
+
+    async function buyTicket() {
+      const privateKey = document.getElementById("privateKey").value.trim();
+      if (!privateKey) { alert("Please enter your private key"); return; }
+
+      const btn = document.getElementById("buy-btn");
+      const resultEl = document.getElementById("result");
+      btn.disabled = true;
+      btn.textContent = "Processing...";
+      resultEl.className = "result-box";
+      resultEl.style.display = "block";
+      resultEl.innerHTML = "Preparing transaction...";
+
+      try {
+        const account = web3.eth.accounts.privateKeyToAccount(privateKey);
+        const ticketPrice = await contract.methods.ticketPrice().call();
+        const nonce = await web3.eth.getTransactionCount(account.address, "latest");
+        const gasPrice = await web3.eth.getGasPrice();
+
+        const txData = {
+          to: CONTRACT_ADDRESS,
+          value: ticketPrice,
+          gas: 200000,
+          gasPrice: gasPrice,
+          nonce: nonce,
+          data: contract.methods.buyTicket().encodeABI()
+        };
+
+        resultEl.innerHTML = "Signing and sending...";
+        const signed = await web3.eth.accounts.signTransaction(txData, privateKey);
+        const receipt = await web3.eth.sendSignedTransaction(signed.rawTransaction);
+
+        resultEl.className = "result-box success";
+        resultEl.innerHTML =
+          "<strong>Transaction successful!</strong><br>" +
+          "<span class='mono'>" + receipt.transactionHash + "</span><br>" +
+          "<a href='https://sepolia.etherscan.io/tx/" + receipt.transactionHash + "' target='_blank'>View on Sepolia Etherscan &rarr;</a>";
+      } catch (e) {
+        resultEl.className = "result-box error";
+        resultEl.innerHTML = "<strong>Error:</strong> " + e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Purchase Ticket";
+11      }
+    }
+  </script>
+
+</body>
+</html>

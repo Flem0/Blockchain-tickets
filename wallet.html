@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Create Wallet — TicketToken</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/web3/1.8.0/web3.min.js"></script>
+  <script src="config.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0a0f; color: #e2e8f0; font-family: Arial, sans-serif; max-width: 620px; margin: 40px auto; padding: 0 20px; }
+
+    nav { background: #13131f; border: 1px solid #2a2a45; border-radius: 12px; padding: 12px 18px; display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+    .nav-brand { color: #f59e0b; font-weight: bold; font-size: 14px; letter-spacing: 3px; text-transform: uppercase; margin-right: auto; }
+    nav a { color: rgba(255,255,255,0.4); text-decoration: none; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+    nav a:hover { color: rgba(255,255,255,0.8); }
+    nav a.active { color: #6366f1; font-weight: bold; }
+
+    .ticket { background: #13131f; border: 1px solid #2a2a45; border-radius: 16px; padding: 32px; position: relative; }
+    .ticket-stripe { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #6366f1, #f59e0b); border-radius: 16px 16px 0 0; }
+    .ticket-eyebrow { font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: #6366f1; margin-bottom: 8px; }
+    h1 { font-size: 26px; font-weight: bold; color: #fff; margin-bottom: 12px; }
+    .badge { display: inline-block; border: 1.5px solid #f59e0b; color: #f59e0b; font-size: 9px; font-weight: bold; letter-spacing: 4px; padding: 4px 12px; border-radius: 4px; text-transform: uppercase; }
+
+    .stub { display: flex; align-items: center; margin: 28px -32px; }
+    .stub::before, .stub::after { content: ''; display: block; min-width: 28px; height: 28px; background: #0a0a0f; border-radius: 50%; border: 1px solid #2a2a45; }
+    .stub .line { flex: 1; border-top: 2px dashed #2a2a45; }
+
+    .field { margin-top: 20px; }
+    label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 6px; }
+    input[type="password"] { width: 100%; padding: 12px 14px; background: #0a0a0f; border: 1px solid #2a2a45; border-radius: 8px; color: #e2e8f0; font-size: 13px; font-family: monospace; }
+    input:focus { outline: none; border-color: #6366f1; }
+
+    .mono-box { background: #0a0a0f; border: 1px solid #2a2a45; border-radius: 8px; padding: 12px 14px; font-family: monospace; font-size: 12px; word-break: break-all; color: #a5b4fc; line-height: 1.6; margin-top: 6px; }
+    .mono-box.amber { color: #fbbf24; border-color: #78350f; }
+
+    .btn { display: inline-block; margin-top: 20px; padding: 12px 28px; border: none; border-radius: 8px; cursor: pointer; font-size: 11px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; }
+    .btn-indigo { background: #6366f1; color: white; }
+    .btn-indigo:hover { background: #4f46e5; }
+    .btn-gold { background: #f59e0b; color: #0a0a0f; }
+    .btn-gold:hover { background: #d97706; }
+
+    .barcode { height: 40px; margin-top: 28px; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.25) 0px, rgba(255,255,255,0.25) 2px, transparent 2px, transparent 5px, rgba(255,255,255,0.15) 5px, rgba(255,255,255,0.15) 8px, transparent 8px, transparent 12px, rgba(255,255,255,0.25) 12px, rgba(255,255,255,0.25) 15px, transparent 15px, transparent 20px, rgba(255,255,255,0.18) 20px, rgba(255,255,255,0.18) 24px, transparent 24px, transparent 28px); border-radius: 2px; opacity: 0.3; }
+
+    #result { display: none; }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <span class="nav-brand">TicketToken</span>
+    <a href="wallet.html" class="active">Create Wallet</a>
+    <a href="balance.html">Check Balance</a>
+    <a href="buy.html">Buy Ticket</a>
+    <a href="transfer.html">Transfer</a>
+  </nav>
+
+  <div class="ticket">
+    <div class="ticket-stripe"></div>
+
+    <div class="ticket-eyebrow">Blockchain Tickets</div>
+    <h1>Create Wallet</h1>
+    <span class="badge">Admit One</span>
+
+    <div style="margin-top: 24px;">
+      <button class="btn btn-indigo" onclick="createWallet()">Generate Wallet</button>
+    </div>
+
+    <div id="result">
+      <div class="stub"><div class="line"></div></div>
+
+      <div class="field">
+        <label>Wallet Address</label>
+        <div class="mono-box" id="address"></div>
+      </div>
+
+      <div class="field">
+        <label>Private Key — keep this secret</label>
+        <div class="mono-box amber" id="privateKey"></div>
+      </div>
+
+      <div class="field">
+        <label>Keystore Password</label>
+        <input type="password" id="password" placeholder="Enter a password for your keystore">
+      </div>
+      <button class="btn btn-gold" onclick="downloadKeystore()">Download Keystore</button>
+
+      <div class="barcode"></div>
+    </div>
+  </div>
+
+  <script>
+    const web3 = new Web3("https://sepolia.drpc.org");
+    let currentAccount = null;
+
+    function createWallet() {
+      currentAccount = web3.eth.accounts.create();
+      document.getElementById("address").textContent = currentAccount.address;
+      document.getElementById("privateKey").textContent = currentAccount.privateKey;
+      document.getElementById("result").style.display = "block";
+    }
+
+    async function downloadKeystore() {
+      const password = document.getElementById("password").value;
+      if (!password) { alert("Please enter a password first"); return; }
+      const keystore = await web3.eth.accounts.encrypt(currentAccount.privateKey, password);
+      const blob = new Blob([JSON.stringify(keystore)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "keystore.json";
+      a.click();
+    }
+  </script>
+
+</body>
+</html>
