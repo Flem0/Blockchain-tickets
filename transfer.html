@@ -31,6 +31,8 @@
     label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 6px; }
     input[type="password"], input[type="text"] { width: 100%; padding: 12px 14px; background: #0a0a0f; border: 1px solid #2a2a45; border-radius: 8px; color: #e2e8f0; font-size: 13px; font-family: monospace; }
     input:focus { outline: none; border-color: #6366f1; }
+    input[type="file"] { width: 100%; padding: 10px 14px; background: #0a0a0f; border: 1px solid #2a2a45; border-radius: 8px; color: #6b7280; font-size: 12px; cursor: pointer; }
+    input[type="file"]::-webkit-file-upload-button { background: #2a2a45; border: none; color: #e2e8f0; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 11px; margin-right: 10px; }
 
     .btn { display: inline-block; margin-top: 20px; padding: 12px 28px; border: none; border-radius: 8px; cursor: pointer; font-size: 11px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; }
     .btn-indigo { background: #6366f1; color: white; }
@@ -71,8 +73,12 @@
     <div class="stub"><div class="line"></div></div>
 
     <div class="field">
-      <label>Your Private Key</label>
-      <input type="password" id="privateKey" placeholder="0x...">
+      <label>Keystore File</label>
+      <input type="file" id="keystoreFile" accept=".json">
+    </div>
+    <div class="field">
+      <label>Keystore Password</label>
+      <input type="password" id="keystorePassword" placeholder="Password used when creating keystore">
     </div>
 
     <div class="field">
@@ -94,9 +100,11 @@
     document.getElementById("venueAddress").value = OWNER_ADDRESS;
 
     async function transferTicket() {
-      const privateKey = document.getElementById("privateKey").value.trim();
+      const fileInput = document.getElementById("keystoreFile");
+      const password = document.getElementById("keystorePassword").value;
       const venueAddress = document.getElementById("venueAddress").value.trim();
-      if (!privateKey) { alert("Please enter your private key"); return; }
+      if (!fileInput.files[0]) { alert("Please select your keystore file"); return; }
+      if (!password) { alert("Please enter your keystore password"); return; }
       if (!venueAddress) { alert("Please enter the venue wallet address"); return; }
 
       const btn = document.getElementById("transfer-btn");
@@ -105,27 +113,31 @@
       btn.textContent = "Processing...";
       resultEl.className = "result-box";
       resultEl.style.display = "block";
-      resultEl.innerHTML = "Preparing transaction...";
+      resultEl.innerHTML = "Decrypting keystore...";
 
       try {
-        const account = web3.eth.accounts.privateKeyToAccount(privateKey);
+        const text = await fileInput.files[0].text();
+        const keystore = JSON.parse(text);
+        const account = web3.eth.accounts.decrypt(keystore, password);
+
         const balance = await contract.methods.balanceOf(account.address).call();
         if (parseInt(balance) < 1) throw new Error("This wallet does not hold a ticket.");
 
         const nonce = await web3.eth.getTransactionCount(account.address, "latest");
         const gasPrice = await web3.eth.getGasPrice();
+        const gasEst = await contract.methods.transfer(venueAddress, 1).estimateGas({ from: account.address });
 
         const txData = {
           to: CONTRACT_ADDRESS,
           value: "0",
-          gas: 200000,
+          gas: Math.ceil(gasEst * 1.2),
           gasPrice: gasPrice,
           nonce: nonce,
           data: contract.methods.transfer(venueAddress, 1).encodeABI()
         };
 
         resultEl.innerHTML = "Signing and sending...";
-        const signed = await web3.eth.accounts.signTransaction(txData, privateKey);
+        const signed = await web3.eth.accounts.signTransaction(txData, account.privateKey);
         const receipt = await web3.eth.sendSignedTransaction(signed.rawTransaction);
 
         resultEl.className = "result-box success";
